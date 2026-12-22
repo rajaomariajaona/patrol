@@ -25,14 +25,24 @@ export function trackFileChoosers(page: Page): () => void {
 }
 
 export async function nextFileChooser(page: Page, timeout = 30000): Promise<FileChooser> {
-  const choosers = openedChoosers.get(page) ?? []
+  const choosers = openedChoosers.get(page)
+  const deadline = Date.now() + timeout
 
-  const chooser =
-    choosers.at(0) ??
-    (await page.waitForEvent("filechooser", { timeout }).catch((error: unknown) => {
-      throw error instanceof errors.TimeoutError ? new Error(`No file chooser opened within ${timeout} ms`) : error
-    }))
-  choosers.splice(choosers.indexOf(chooser), 1)
+  try {
+    for (;;) {
+      const queued = choosers?.shift()
+      if (queued) {
+        return queued
+      }
 
-  return chooser
+      // Playwright takes a timeout of 0 for none.
+      const opened = await page.waitForEvent("filechooser", { timeout: Math.max(1, deadline - Date.now()) })
+      // On a tracked page it is in the queue, where an overlapping call may take it first.
+      if (!choosers) {
+        return opened
+      }
+    }
+  } catch (error) {
+    throw error instanceof errors.TimeoutError ? new Error(`No file chooser opened within ${timeout} ms`) : error
+  }
 }

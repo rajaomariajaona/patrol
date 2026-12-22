@@ -68,6 +68,19 @@ for (const [name, type] of Object.entries({ chromium, webkit })) {
       stop()
     })
 
+    test("overlapping calls get a chooser each", async () => {
+      const stop = trackFileChoosers(page)
+      const calls = Promise.all([nextFileChooser(page), nextFileChooser(page)])
+      await clickAfter(page, 0)
+      await clickAfter(page, 300)
+
+      const [first, second] = await calls
+
+      expect(second).not.toBe(first)
+      await expect(nextFileChooser(page, 200)).rejects.toThrow("No file chooser opened within 200 ms")
+      stop()
+    })
+
     test("a page that is not tracked is still answered", async () => {
       const upload = uploadFile({ pageManager, params: { files: [file] } })
       await clickAfter(page, 100)
