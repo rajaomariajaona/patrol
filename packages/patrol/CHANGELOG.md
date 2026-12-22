@@ -1,3 +1,7 @@
+## Unreleased
+
+- Bump Playwright in `web_runner` from 1.56 to 1.66.
+
 ## 4.12.0
 
 - Add Android code coverage for runs with the test orchestrator's `clearPackageData:true` on
