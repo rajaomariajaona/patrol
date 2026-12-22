@@ -4,6 +4,7 @@ import { initialise } from "./initialise"
 import { logger } from "./logger"
 import { PageManager } from "./pageManager"
 import { exposePatrolPlatformHandler } from "./patrolPlatformHandler"
+import { persistentContext } from "./persistentContext"
 import { PatrolTestEntry } from "./types"
 
 const tests: PatrolTestEntry[] = process.env.PATROL_TESTS ? JSON.parse(process.env.PATROL_TESTS) : []
@@ -12,7 +13,11 @@ if (tests.length === 0) {
 }
 
 export const patrolTest = base.extend({
-  page: async ({ page, context }, use, testInfo) => {
+  context: persistentContext,
+  page: async ({ context }, use, testInfo) => {
+    // A persistent context opens with one page.
+    const page = context.pages()[0] ?? (await context.newPage())
+
     page.on("console", message => {
       const text = message.text()
       if (text.startsWith("PATROL_LOG")) {
