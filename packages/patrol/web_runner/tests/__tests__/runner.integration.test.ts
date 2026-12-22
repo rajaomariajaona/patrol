@@ -27,16 +27,24 @@ async function run(env: Record<string, string>, outputDir: string) {
   })
 }
 
-test("each worker opens its own URL", async ({ urls }, testInfo) => {
+/** The logs that patrol_cli reads, without the timestamps. */
+const patrolLogs = (output: string) =>
+  [...output.matchAll(/PATROL_LOG (.*)/g)].map(([, json]) => {
+    const { timestamp, ...entry } = JSON.parse(json)
+    expect(timestamp).toEqual(expect.any(String))
+    return entry
+  })
+
+test("each worker opens exactly its own URL", async ({ urls }, testInfo) => {
+  const appUrls = urls.map((url, index) => `${url}/app?n=${index}`)
   const { code, output } = await run(
-    { BASE_URL: urls[0], PATROL_WEB_URLS: urls.join(","), PATROL_WEB_WORKERS: "2" },
+    { BASE_URL: appUrls[0], PATROL_WEB_URLS: appUrls.join(","), PATROL_WEB_WORKERS: "2" },
     testInfo.outputPath(),
   )
 
   expect(code, output).toBe(0)
-  for (const url of urls) {
-    expect(output).toContain(`ran on ${new URL(url).port}`)
-  }
+  const opened = [...output.matchAll(/ran on (\S+)/g)].map(([, url]) => url)
+  expect(new Set(opened)).toEqual(new Set(appUrls))
 })
 
 test.describe("failures", () => {
@@ -46,16 +54,37 @@ test.describe("failures", () => {
     const { code, output } = await run({ BASE_URL: urls[0], PATROL_WEB_TIMEOUT: "3000" }, testInfo.outputPath())
 
     expect(code, output).toBe(1)
-    // One line only: the Dart side logs the failure of "fails" itself.
-    const logs = [...output.matchAll(/PATROL_LOG (.*)/g)].map(([, json]) => JSON.parse(json))
-    expect(logs).toEqual([
+    // The Dart side logs the failure of "fails" itself.
+    expect(patrolLogs(output)).toEqual([
+      { type: "test", name: "hangs", status: "start" },
       {
         type: "test",
         name: "hangs",
         status: "failure",
-        timestamp: expect.any(String),
         error: expect.stringContaining("Test timeout of 3000ms exceeded"),
       },
+      { type: "test", name: "fails", status: "start" },
+    ])
+  })
+})
+
+test.describe("a page that does not load", () => {
+  test.use({ testNames: ["one", "two"] })
+
+  test("the start of each test is logged too, so that the CLI counts it", async ({ urls }, testInfo) => {
+    // The tests are listed at the first URL, then nothing answers.
+    const { code, output } = await run(
+      { BASE_URL: urls[0], PATROL_WEB_URLS: "http://127.0.0.1:1" },
+      testInfo.outputPath(),
+    )
+
+    expect(code, output).toBe(1)
+    const error = expect.stringMatching(/127\.0\.0\.1:1/)
+    expect(patrolLogs(output)).toEqual([
+      { type: "test", name: "one", status: "start" },
+      { type: "test", name: "one", status: "failure", error },
+      { type: "test", name: "two", status: "start" },
+      { type: "test", name: "two", status: "failure", error },
     ])
   })
 })

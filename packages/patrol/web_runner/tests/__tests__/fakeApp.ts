@@ -2,7 +2,7 @@ import * as http from "node:http"
 import type { AddressInfo } from "node:net"
 import { test as base } from "@playwright/test"
 
-/** The part of Patrol's bundle that the runner talks to. Each test is tagged with its name, and logs the port it runs on. */
+/** The part of Patrol's bundle that the runner talks to. Each test is tagged with its name, and logs the URL it runs on. */
 const app = (testNames: string[]) => `<script>
   const tests = ${JSON.stringify(testNames)}.map(name => ({ type: "test", name, entries: [], skip: false, tags: [name] }))
   window.__patrol__onInitialised = () => {}
@@ -13,8 +13,15 @@ const app = (testNames: string[]) => `<script>
         name !== window.__patrol__excludeTags && name === (window.__patrol__tags ?? name)),
     },
   })
+  if (window.__patrol__tags === "a ||") {
+    // What the real bundle prints for a selector that Dart cannot parse. It never lists the tests.
+    delete window.__patrol__getTests
+    console.log("00:00 +0 -1: patrol_test_explorer [E]")
+    console.log("  Error on line 1, column 5: Expected expression.")
+  }
   window.__patrol__runTest = async name => {
-    console.log("ran on " + location.port)
+    console.log("ran on " + location.href)
+    console.log("PATROL_LOG " + JSON.stringify({ timestamp: new Date(), type: "test", name, status: "start" }))
     if (name === "hangs") return new Promise(() => {})
     if (name === "fails") return { result: "failure", details: "Expected: true" }
     // Long enough for every worker to get a test.
