@@ -4,6 +4,7 @@ import { trackFileChoosers } from "./fileChoosers"
 import { initialise } from "./initialise"
 import { logger } from "./logger"
 import { PageManager } from "./pageManager"
+import { writePatrolLog } from "./patrolLog"
 import { exposePatrolPlatformHandler } from "./patrolPlatformHandler"
 import { persistentContext } from "./persistentContext"
 import { PatrolTestEntry } from "./types"
@@ -61,6 +62,15 @@ export const patrolTest = base.extend({
   },
 })
 
+// Dart logs the failures that it reports. The others, like a timeout or a crashed page, are logged here.
+let failedInDart: string | undefined
+
+patrolTest.afterEach(({}, { title, status, expectedStatus, error }) => {
+  if (status !== expectedStatus && title !== failedInDart) {
+    writePatrolLog({ type: "test", name: title, status: "failure", error: error?.message })
+  }
+})
+
 for (const { name, skip, tags } of tests) {
   patrolTest(name, { tag: tags }, async ({ page }) => {
     patrolTest.skip(skip)
@@ -72,6 +82,7 @@ for (const { name, skip, tags } of tests) {
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const result = await page.evaluate(async name => await window.__patrol__runTest!(name), name)
     if (result?.result === "failure") {
+      failedInDart = name
       throw new Error(result.details ?? `Test "${name}" failed`)
     }
   })

@@ -5,29 +5,32 @@ import { join } from "node:path"
 import { test as base, expect } from "@playwright/test"
 
 /** The part of Patrol's bundle that the runner talks to. Each test logs the port it runs on. */
-const app = `<script>
+const app = (testNames: string[]) => `<script>
   const test = (name, tags) => ({ type: "test", name, entries: [], skip: false, tags })
   window.__patrol__onInitialised = () => {}
   window.__patrol__getTests = () => ({
     group: {
       type: "group", name: "", skip: false, tags: [],
-      entries: ["one", "two", "three", "four"].map(name => test(name, [])),
+      entries: ${JSON.stringify(testNames)}.map(name => test(name, [])),
     },
   })
   window.__patrol__runTest = async name => {
     console.log("ran on " + location.port)
+    if (name === "hangs") return new Promise(() => {})
+    if (name === "fails") return { result: "failure", details: "Expected: true" }
     // Long enough for every worker to get a test.
     await new Promise(resolve => setTimeout(resolve, 1000))
     return { result: "success", details: null }
   }
 </script>`
 
-const test = base.extend<{ urls: string[] }>({
-  urls: async ({}, use) => {
+const test = base.extend<{ testNames: string[]; urls: string[] }>({
+  testNames: [["one", "two", "three", "four"], { option: true }],
+  urls: async ({ testNames }, use) => {
     const servers = [0, 1].map(() =>
       http.createServer((_, response) => {
         response.setHeader("content-type", "text/html")
-        response.end(app)
+        response.end(app(testNames))
       }),
     )
     const urls = await Promise.all(
@@ -79,4 +82,25 @@ test("each worker opens its own URL", async ({ urls }, testInfo) => {
   for (const url of urls) {
     expect(output).toContain(`ran on ${new URL(url).port}`)
   }
+})
+
+test.describe("failures", () => {
+  test.use({ testNames: ["hangs", "fails"] })
+
+  test("a failure that Dart did not report is logged for the CLI", async ({ urls }, testInfo) => {
+    const { code, output } = await run({ BASE_URL: urls[0], PATROL_WEB_TIMEOUT: "3000" }, testInfo.outputPath())
+
+    expect(code, output).toBe(1)
+    // One line only: the Dart side logs the failure of "fails" itself.
+    const logs = [...output.matchAll(/PATROL_LOG (.*)/g)].map(([, json]) => JSON.parse(json))
+    expect(logs).toEqual([
+      {
+        type: "test",
+        name: "hangs",
+        status: "failure",
+        timestamp: expect.any(String),
+        error: expect.stringContaining("Test timeout of 3000ms exceeded"),
+      },
+    ])
+  })
 })

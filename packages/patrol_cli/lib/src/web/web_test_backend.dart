@@ -11,6 +11,7 @@ import 'package:patrol_cli/src/base/process.dart';
 import 'package:patrol_cli/src/crossplatform/app_options.dart';
 import 'package:patrol_cli/src/crossplatform/flutter_tool.dart';
 import 'package:patrol_cli/src/devices.dart';
+import 'package:patrol_log/patrol_log.dart';
 import 'package:patrol_log/patrol_log_reader.dart';
 import 'package:process/process.dart';
 
@@ -471,7 +472,8 @@ class WebTestBackend {
       if (isShardedRun) {
         _logger.warn(
           'Web sharding is enabled (workers: ${options.workers}). '
-          'Patrol hides per-test and step logs to avoid interleaved output. '
+          'Patrol hides per-test and step logs to avoid interleaved output, '
+          'except for failed tests. '
           'Use the final summary/report for results.',
         );
       }
@@ -486,6 +488,13 @@ class WebTestBackend {
               hideTestSteps: hideTestSteps || isShardedRun,
               clearTestSteps: clearTestSteps,
               hideTestLifecycle: isShardedRun,
+              onLogEntry: (entry) {
+                if (isShardedRun &&
+                    entry is TestEntry &&
+                    entry.status == TestEntryStatus.failure) {
+                  _logger.info(entry.pretty());
+                }
+              },
             )
             ..listen()
             ..startTimer();

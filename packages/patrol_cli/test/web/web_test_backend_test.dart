@@ -1,12 +1,18 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dispose_scope/dispose_scope.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:patrol_cli/src/crossplatform/app_options.dart';
+import 'package:patrol_cli/src/devices.dart';
+import 'package:patrol_cli/src/ios/ios_test_backend.dart';
+import 'package:patrol_cli/src/runner/flutter_command.dart';
 import 'package:patrol_cli/src/web/web_test_backend.dart';
 import 'package:test/test.dart';
 
 import '../src/mocks.dart';
 import '../src/self_signed_certificate.dart';
+import '../src/web_project.dart';
 
 void main() {
   group('extractWebServerUrl', () {
@@ -152,4 +158,67 @@ void main() {
       },
     );
   });
+
+  group('execute', () {
+    test("a failed test's error is printed with several workers", () async {
+      final logger = MockLogger();
+      final processManager = FakeWebProcessManager()
+        ..playwrightExitCode = 1
+        ..playwrightOutput = [
+          _testLog('app_test signs in', 'start'),
+          _testLog('app_test signs out', 'start'),
+          _testLog('app_test signs in', 'success'),
+          _testLog('app_test signs out', 'failure'),
+          _log({'type': 'error', 'message': 'Expected: true'}),
+        ];
+      final backend = WebTestBackend(
+        processManager: processManager,
+        parentDisposeScope: DisposeScope(),
+        logger: logger,
+      );
+
+      await runInWebProject(
+        () => expectLater(
+          backend.execute(
+            const WebAppOptions(
+              flutter: FlutterAppOptions(
+                command: FlutterCommand('flutter'),
+                target: 'test_bundle.dart',
+                flavor: null,
+                buildMode: BuildMode.release,
+                dartDefines: {},
+                dartDefineFromFilePaths: [],
+                buildName: null,
+                buildNumber: null,
+              ),
+              urls: ['http://a:1', 'http://b:2'],
+              workers: 2,
+            ),
+            Device.bundledForTest('chrome')!,
+          ),
+          throwsA('Some tests failed.'),
+        ),
+      );
+
+      final output = verify(
+        () => logger.info(captureAny()),
+      ).captured.cast<String>();
+      final beforeSummary = output
+          .takeWhile((line) => !line.contains('Test summary'))
+          .join('\n');
+      expect(
+        beforeSummary,
+        allOf(
+          stringContainsInOrder(['signs out', 'Expected: true']),
+          isNot(contains('signs in')),
+        ),
+      );
+    });
+  });
 }
+
+String _testLog(String name, String status) =>
+    _log({'type': 'test', 'name': name, 'status': status});
+
+String _log(Map<String, String> entry) =>
+    'PATROL_LOG ${jsonEncode({'timestamp': '2026-01-01T00:00:00.000', ...entry})}';
