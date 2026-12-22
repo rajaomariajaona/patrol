@@ -9,10 +9,11 @@ Build app binaries for integration testing.
 ```
 patrol build android
 patrol build ios
+patrol build web
 ```
 
-To see all available options and flags, run `patrol build android --help` or
-`patrol build ios --help`.
+To see all available options and flags, run `patrol build android --help`,
+`patrol build ios --help` or `patrol build web --help`.
 
 <Info>
   For `patrol build` to work, you must complete [native setup].
@@ -76,6 +77,22 @@ patrol build ios --full-isolation
 ```
 
 The `--full-isolation` flag enables full isolation between test runs on iOS Simulator.
+
+**To build the web app and run its tests without rebuilding**
+
+```
+patrol build web --release --web-output build/e2e --web-install-browser webkit
+```
+
+This runs `flutter build web` on the test bundle and installs the Playwright runner with the named
+browsers. Pass `--web-build-arg` for any other argument of `flutter build web`. Serve the output
+directory with a web server of your choice, then run the tests against it:
+
+```
+patrol test --device chrome --web-browser webkit --web-url http://localhost:8080
+```
+
+With several URLs, separated by commas, as many tests run in parallel, each worker on its own URL.
 
 ### Build-time test discovery
 

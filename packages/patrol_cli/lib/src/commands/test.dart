@@ -198,11 +198,19 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
       return 1;
     }
 
+    final webUrls = stringsArg('web-url');
+    final webWorkers = intArg('web-workers');
+    final webUrlError = _validateWebUrls(webUrls, webWorkers, isWeb: isWeb);
+    if (webUrlError != null) {
+      _logger.err(webUrlError);
+      return 1;
+    }
+
     final entrypoint = _testBundler.getBundledTestFile(
       testDirectory,
       web: isWeb,
     );
-    if (boolArg('generate-bundle')) {
+    if (boolArg('generate-bundle') && webUrls.isEmpty) {
       _testBundler.createTestBundle(
         testDirectory,
         targets,
@@ -212,7 +220,7 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
       );
     }
 
-    if (boolArg('check-compatibility')) {
+    if (boolArg('check-compatibility') && webUrls.isEmpty) {
       await _compatibilityChecker.checkVersionsCompatibility(
         flutterCommand: flutterCommand,
         targetPlatform: device.targetPlatform,
@@ -384,7 +392,7 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
       retries: intArg('web-retries'),
       video: stringArg('web-video'),
       timeout: intArg('web-timeout'),
-      workers: intArg('web-workers'),
+      workers: webWorkers ?? (webUrls.isEmpty ? null : webUrls.length),
       reporter: stringArg('web-reporter'),
       locale: stringArg('web-locale'),
       timezone: stringArg('web-timezone'),
@@ -419,6 +427,7 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
       storageState: stringArg('web-storage-state'),
       acceptDownloads: optionalBoolArg('web-accept-downloads'),
       coverageDir: webCoverageDataDir,
+      urls: webUrls,
     );
 
     // No need to build web app for testing. It's done in the execute method.
@@ -471,6 +480,33 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
     }
 
     return allPassed ? 0 : 1;
+  }
+
+  /// Returns what is wrong with the value of `--web-url`, if anything.
+  String? _validateWebUrls(
+    List<String> urls,
+    int? workers, {
+    required bool isWeb,
+  }) {
+    if (urls.isEmpty) {
+      return null;
+    }
+    if (!isWeb) {
+      return '--web-url works only on web. Please add --device chrome.';
+    }
+    for (final url in urls) {
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          !(uri.isScheme('http') || uri.isScheme('https')) ||
+          uri.host.isEmpty) {
+        return '--web-url must be an http or https URL, not "$url".';
+      }
+    }
+    if (workers != null && workers > urls.length) {
+      return '--web-workers ($workers) must not be more than the number of '
+          '--web-url URLs (${urls.length}), as each worker needs its own.';
+    }
+    return null;
   }
 
   /// Uninstall the apps before running the tests.

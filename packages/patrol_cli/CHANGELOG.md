@@ -3,6 +3,10 @@
 - Add `--web-browser` to run web tests in Firefox or WebKit (the engine of Safari and every iOS
   browser) instead of Chromium. Requires `patrol` with the matching `web_runner` change.
   `--coverage`, `--web-channel` and `--web-chromium-sandbox` are rejected with Firefox and WebKit.
+- Add `patrol build web`, which builds the web app with the test bundle and installs what running it
+  needs, and `patrol test --device chrome --web-url <url>[,<url>…]`, which runs the tests against that
+  app once it is served, with nothing to build. Each parallel worker opens its own URL. Requires
+  `patrol` with the matching `web_runner` change.
 - Fix `patrol develop --use-prebuilt-apks` failing with `flutter build bundle failed with code 64` on
   projects with a flavor, by no longer passing `--flavor` to `flutter build bundle`, which defines no
   such option. Only a checkout that had never generated the Dart plugin registrant was affected, which

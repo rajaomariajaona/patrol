@@ -23,6 +23,9 @@ void addGlobalFlags(ArgParser parser) {
     ..addFlag('verbose', abbr: 'v', help: 'Print more logs.', negatable: false);
 }
 
+/// Browser engines that web tests can run in.
+const webBrowsers = ['chromium', 'firefox', 'webkit'];
+
 abstract class PatrolCommand extends Command<int> {
   /// Seconds to wait after the individual test case finishes executing.
   final defaultWait = 0;
@@ -307,8 +310,39 @@ abstract class PatrolCommand extends Command<int> {
     );
   }
 
+  /// Options of `patrol build web`.
+  void usesWebBuildOptions() {
+    argParser
+      ..addOption(
+        'web-output',
+        help: 'Directory where the web app will be built.',
+        valueHelp: 'build/web',
+      )
+      ..addMultiOption(
+        'web-build-arg',
+        help: 'Additional argument for `flutter build web`. Repeatable.',
+        valueHelp: '--no-web-resources-cdn',
+        splitCommas: false,
+      )
+      ..addMultiOption(
+        'web-install-browser',
+        help: 'Browser engine to install for `patrol test`. Repeatable.',
+        allowed: webBrowsers,
+      );
+  }
+
   void usesWeb() {
     argParser
+      ..addMultiOption(
+        'web-url',
+        help:
+            'URL of an app already built with `patrol build web` and served. '
+            'Nothing is bundled, built or installed, so --target, '
+            '--dart-define and the build mode have no effect. Pass several '
+            'URLs, separated by commas, to give each parallel worker its own '
+            'server.',
+        valueHelp: 'http://localhost:8080',
+      )
       ..addOption(
         'web-results-dir',
         help: 'Directory where test results will be saved.',
@@ -416,7 +450,7 @@ abstract class PatrolCommand extends Command<int> {
         help:
             'Browser engine to run web tests in. Defaults to chromium. '
             'webkit is the engine of Safari and of every iOS browser.',
-        allowed: ['chromium', 'firefox', 'webkit'],
+        allowed: webBrowsers,
       )
       ..addOption(
         'web-browser-args',

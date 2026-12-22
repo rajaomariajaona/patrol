@@ -13,7 +13,11 @@ if (tests.length === 0) {
   logger.error("PATROL_TESTS env is empty")
 }
 
+// Set by `patrol test --web-url`: where the app is served, one URL per worker.
+const urls = process.env.PATROL_WEB_URLS?.split(",") ?? []
+
 export const patrolTest = base.extend({
+  baseURL: async ({ baseURL }, use, testInfo) => use(urls[testInfo.parallelIndex] ?? baseURL),
   context: persistentContext,
   page: async ({ context }, use, testInfo) => {
     // A persistent context opens with one page.
@@ -35,7 +39,7 @@ export const patrolTest = base.extend({
 
     await startCoverage(page)
 
-    await page.goto("/", { waitUntil: "load" })
+    await page.goto("./", { waitUntil: "load" })
 
     const pageManager = new PageManager(context, page)
     await exposePatrolPlatformHandler(context, pageManager)

@@ -32,7 +32,7 @@ class WebTestBackend {
   final DisposeScope _disposeScope;
 
   Future<void> build(WebAppOptions options) async {
-    _logger.detail('Building web app for testing...');
+    _logger.info('Building Flutter web app...');
 
     final result = await _processManager.run(
       options.toFlutterBuildInvocation(),
@@ -59,6 +59,17 @@ class WebTestBackend {
     bool hideTestSteps = false,
     bool clearTestSteps = false,
   }) async {
+    if (options.urls.isNotEmpty) {
+      await _ensureWebRunnerInstalled();
+      return _runPlaywrightTests(
+        options.urls.first,
+        options,
+        showFlutterLogs: showFlutterLogs,
+        hideTestSteps: hideTestSteps,
+        clearTestSteps: clearTestSteps,
+      );
+    }
+
     _logger
       ..detail('Starting web test execution...')
       ..info('Building Flutter web app...');
@@ -75,6 +86,8 @@ class WebTestBackend {
         flutterProcess,
         serverTimeout: options.serverTimeout,
       );
+
+      await installWebRunner([options.browser ?? 'chromium']);
 
       // Run Playwright tests
       await _runPlaywrightTests(
@@ -428,16 +441,7 @@ class WebTestBackend {
     final completer = Completer<void>();
 
     await _disposeScope.run((scope) async {
-      // Ensure web_runner directory exists and is properly set up
-      await _ensureWebRunnerExists();
-
       final webRunnerPath = await _getWebRunnerPath();
-
-      // Install Node.js dependencies if needed
-      await _ensureNodeDependencies(
-        webRunnerPath,
-        browser: options.browser ?? 'chromium',
-      );
 
       final testResultsDir =
           options.resultsDir ?? '${Directory.current.path}/test-results';
@@ -523,12 +527,9 @@ class WebTestBackend {
   Future<void> _runPlaywrightDevelop(String port, WebAppOptions options) async {
     _logger.info('Running Playwright tests using debugger on port: $port');
 
-    // Ensure web_runner directory exists and is properly set up
-    await _ensureWebRunnerExists();
+    await installWebRunner(['chromium']);
 
     final webRunnerPath = await _getWebRunnerPath();
-
-    await _ensureNodeDependencies(webRunnerPath, browser: 'chromium');
 
     final testResultsDir =
         options.resultsDir ?? '${Directory.current.path}/test-results';
@@ -688,10 +689,26 @@ class WebTestBackend {
     }
   }
 
-  Future<void> _ensureNodeDependencies(
-    String webRunnerPath, {
-    required String browser,
-  }) async {
+  /// `--web-url` installs nothing: `patrol build web` did.
+  Future<void> _ensureWebRunnerInstalled() async {
+    await _ensureWebRunnerExists();
+
+    final webRunnerPath = await _getWebRunnerPath();
+    if (!Directory('$webRunnerPath/node_modules').existsSync()) {
+      throw Exception(
+        'The node packages are not installed in: $webRunnerPath\n'
+        'Please run "patrol build web" first.',
+      );
+    }
+  }
+
+  /// Installs the node packages of the web runner, and [browsers].
+  Future<void> installWebRunner(List<String> browsers) async {
+    // Ensure web_runner directory exists and is properly set up
+    await _ensureWebRunnerExists();
+
+    final webRunnerPath = await _getWebRunnerPath();
+
     _logger.info('Installing Node.js dependencies...');
 
     final nodeResult = await _processManager.run(
@@ -711,11 +728,14 @@ class WebTestBackend {
       );
     }
 
-    _logger
-      ..info('Node.js dependencies installed successfully.')
-      ..info('Installing Playwright dependencies...');
+    _logger.info('Node.js dependencies installed successfully.');
+    if (browsers.isEmpty) {
+      return;
+    }
+
+    _logger.info('Installing Playwright dependencies...');
     final result = await _processManager.run(
-      ['npx', 'playwright', 'install', browser],
+      ['npx', 'playwright', 'install', ...browsers],
       workingDirectory: webRunnerPath,
       runInShell: true,
     );
@@ -723,7 +743,7 @@ class WebTestBackend {
     if (result.exitCode != 0) {
       throw ProcessException(
         'npx',
-        ['playwright', 'install', browser],
+        ['playwright', 'install', ...browsers],
         'Failed to install Playwright dependencies:\n'
             'STDOUT: ${result.stdout}\n'
             'STDERR: ${result.stderr}',

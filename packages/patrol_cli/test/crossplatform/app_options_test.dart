@@ -819,6 +819,42 @@ void main() {
         );
       });
 
+      test(
+        'with the output directory, build arguments and no tree shaking',
+        () {
+          options = const WebAppOptions(
+            flutter: FlutterAppOptions(
+              command: flutterCommand,
+              target: 'test_bundle.dart',
+              buildMode: BuildMode.release,
+              flavor: null,
+              buildName: null,
+              buildNumber: null,
+              dartDefines: {},
+              dartDefineFromFilePaths: [],
+              noTreeShakeIcons: true,
+            ),
+            outputDir: 'build/e2e',
+            buildArgs: ['--no-web-resources-cdn', '--source-maps'],
+          );
+
+          expect(
+            options.toFlutterBuildInvocation(),
+            equals([
+              'flutter',
+              'build',
+              'web',
+              '--target=test_bundle.dart',
+              '--release',
+              '--no-tree-shake-icons',
+              '--output=build/e2e',
+              '--no-web-resources-cdn',
+              '--source-maps',
+            ]),
+          );
+        },
+      );
+
       test('with both dart defines and dart define from file', () {
         const flutterOpts = FlutterAppOptions(
           command: flutterCommand,
@@ -993,6 +1029,7 @@ void main() {
           storageState: '/tmp/state.json',
           acceptDownloads: true,
           coverageDir: '/tmp/coverage',
+          urls: ['http://localhost:8080', 'http://localhost:8081'],
         );
 
         expect(
@@ -1035,6 +1072,7 @@ void main() {
             'PATROL_WEB_STORAGE_STATE': '/tmp/state.json',
             'PATROL_WEB_ACCEPT_DOWNLOADS': 'true',
             'PATROL_WEB_COVERAGE_DIR': '/tmp/coverage',
+            'PATROL_WEB_URLS': 'http://localhost:8080,http://localhost:8081',
           }),
         );
       });

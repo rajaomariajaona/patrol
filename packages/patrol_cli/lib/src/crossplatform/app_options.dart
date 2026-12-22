@@ -533,6 +533,9 @@ class WebAppOptions {
     this.storageState,
     this.acceptDownloads,
     this.coverageDir,
+    this.urls = const [],
+    this.outputDir,
+    this.buildArgs = const [],
   });
 
   final FlutterAppOptions flutter;
@@ -583,6 +586,16 @@ class WebAppOptions {
   /// coverage collection is enabled.
   final String? coverageDir;
 
+  /// Where the app is already served, one URL per worker. When empty, the app
+  /// is built and served for the run.
+  final List<String> urls;
+
+  /// Directory `flutter build web` writes to. Defaults to `build/web`.
+  final String? outputDir;
+
+  /// Additional arguments for `flutter build web`.
+  final List<String> buildArgs;
+
   /// Translates these options into environment variables consumed by the
   /// Playwright web runner. Unset options are omitted.
   Map<String, String> toEnvironmentVariables() {
@@ -623,6 +636,7 @@ class WebAppOptions {
       'PATROL_WEB_STORAGE_STATE': storageState,
       'PATROL_WEB_ACCEPT_DOWNLOADS': acceptDownloads,
       'PATROL_WEB_COVERAGE_DIR': coverageDir,
+      'PATROL_WEB_URLS': urls.isEmpty ? null : urls.join(','),
     };
 
     return {
@@ -647,6 +661,9 @@ class WebAppOptions {
       ...flutter.dartDefineFromFilePaths.map(
         (e) => '--dart-define-from-file=$e',
       ),
+      if (flutter.noTreeShakeIcons) '--no-tree-shake-icons',
+      if (outputDir != null) '--output=$outputDir',
+      ...buildArgs,
     ];
 
     return cmd;
