@@ -4,6 +4,9 @@
 - `web_runner` launches the browser engine set by `patrol test --web-browser` (Chromium by default).
 - Run each web test in a persistent browser context with a new profile, deleted after the test.
   WebKit has no origin private file system (OPFS) in an ephemeral context.
+- Fix `$.platform.web.uploadFile` missing a file chooser that opened before the call, and Chromium not
+  opening one more than 5 s after the last user gesture. An empty `files` list answers the chooser
+  with no file.
 
 ## 4.12.0
 

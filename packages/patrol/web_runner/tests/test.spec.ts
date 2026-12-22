@@ -1,5 +1,6 @@
 import { test as base } from "@playwright/test"
 import { startCoverage, stopAndSaveCoverage } from "./coverage"
+import { trackFileChoosers } from "./fileChoosers"
 import { initialise } from "./initialise"
 import { logger } from "./logger"
 import { PageManager } from "./pageManager"
@@ -30,6 +31,8 @@ export const patrolTest = base.extend({
       console.log(`Playwright: ${text}`)
     })
 
+    const stopTrackingFileChoosers = trackFileChoosers(page)
+
     await startCoverage(page)
 
     await page.goto("/", { waitUntil: "load" })
@@ -40,6 +43,8 @@ export const patrolTest = base.extend({
     await initialise(page)
 
     await use(page)
+
+    stopTrackingFileChoosers()
 
     await stopAndSaveCoverage(page, testInfo)
 
