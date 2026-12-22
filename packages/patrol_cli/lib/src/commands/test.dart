@@ -428,6 +428,8 @@ See https://github.com/leancodepl/patrol/issues/1316 to learn more.
       acceptDownloads: optionalBoolArg('web-accept-downloads'),
       coverageDir: webCoverageDataDir,
       urls: webUrls,
+      tags: tags,
+      excludeTags: excludeTags,
     );
 
     // No need to build web app for testing. It's done in the execute method.

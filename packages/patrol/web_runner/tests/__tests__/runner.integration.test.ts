@@ -1,52 +1,7 @@
 import { execFile } from "node:child_process"
-import * as http from "node:http"
-import type { AddressInfo } from "node:net"
 import { join } from "node:path"
-import { test as base, expect } from "@playwright/test"
-
-/** The part of Patrol's bundle that the runner talks to. Each test logs the port it runs on. */
-const app = (testNames: string[]) => `<script>
-  const test = (name, tags) => ({ type: "test", name, entries: [], skip: false, tags })
-  window.__patrol__onInitialised = () => {}
-  window.__patrol__getTests = () => ({
-    group: {
-      type: "group", name: "", skip: false, tags: [],
-      entries: ${JSON.stringify(testNames)}.map(name => test(name, [])),
-    },
-  })
-  window.__patrol__runTest = async name => {
-    console.log("ran on " + location.port)
-    if (name === "hangs") return new Promise(() => {})
-    if (name === "fails") return { result: "failure", details: "Expected: true" }
-    // Long enough for every worker to get a test.
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    return { result: "success", details: null }
-  }
-</script>`
-
-const test = base.extend<{ testNames: string[]; urls: string[] }>({
-  testNames: [["one", "two", "three", "four"], { option: true }],
-  urls: async ({ testNames }, use) => {
-    const servers = [0, 1].map(() =>
-      http.createServer((_, response) => {
-        response.setHeader("content-type", "text/html")
-        response.end(app(testNames))
-      }),
-    )
-    const urls = await Promise.all(
-      servers.map(
-        server =>
-          new Promise<string>(resolve => {
-            server.listen(0, "127.0.0.1", () => {
-              resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
-            })
-          }),
-      ),
-    )
-    await use(urls)
-    servers.forEach(server => server.close())
-  },
-})
+import { expect } from "@playwright/test"
+import { test } from "./fakeApp"
 
 /** Runs the web runner as patrol_cli does. */
 async function run(env: Record<string, string>, outputDir: string) {
@@ -103,4 +58,11 @@ test.describe("failures", () => {
       },
     ])
   })
+})
+
+test("tags that match no test fail the run and are logged for the CLI", async ({ urls }, testInfo) => {
+  const { code, output } = await run({ BASE_URL: urls[0], PATROL_WEB_TAGS: "nope" }, testInfo.outputPath())
+
+  expect(code, output).toBe(1)
+  expect(output).toMatch(/PATROL_LOG .*"type":"error","message":"No test matches the tags \\"nope\\""/)
 })

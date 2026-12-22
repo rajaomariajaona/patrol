@@ -1,8 +1,19 @@
 import { chromium, firefox, webkit, type FullConfig } from "@playwright/test"
 import { initialise } from "./initialise"
+import { writePatrolLog } from "./patrolLog"
 import { DartTestEntry, PatrolTestEntry } from "./types"
 
 async function setup(config: FullConfig) {
+  try {
+    await listTests(config)
+  } catch (error) {
+    // Playwright's own output is not shown by patrol_cli.
+    writePatrolLog({ type: "error", message: error instanceof Error ? error.message : String(error) })
+    throw error
+  }
+}
+
+async function listTests(config: FullConfig) {
   const { baseURL, browserName, channel, launchOptions, locale, ignoreHTTPSErrors } = config.projects[0].use
 
   const browserType = { chromium, firefox, webkit }[browserName ?? "chromium"]
@@ -26,6 +37,16 @@ async function setup(config: FullConfig) {
     })
   })
 
+  const tags = process.env.PATROL_WEB_TAGS
+  const excludeTags = process.env.PATROL_WEB_EXCLUDE_TAGS
+  await page.addInitScript(
+    ([tags, excludeTags]) => {
+      window.__patrol__tags = tags
+      window.__patrol__excludeTags = excludeTags
+    },
+    [tags, excludeTags],
+  )
+
   await page.goto(baseURL)
 
   await initialise(page)
@@ -46,6 +67,11 @@ async function setup(config: FullConfig) {
     ])) as { group: DartTestEntry }
 
     const patrolTests = mapEntry(testEntriesResponse.group)
+    if (patrolTests.length === 0 && (tags || excludeTags)) {
+      throw new Error(
+        `No test matches${tags ? ` the tags "${tags}"` : ""}${excludeTags ? ` without the excluded tags "${excludeTags}"` : ""}`,
+      )
+    }
     process.env.PATROL_TESTS = JSON.stringify(patrolTests)
   } finally {
     await browser.close()

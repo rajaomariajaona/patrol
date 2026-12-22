@@ -7,6 +7,9 @@
   needs, and `patrol test --device chrome --web-url <url>[,<url>…]`, which runs the tests against that
   app once it is served, with nothing to build. Each parallel worker opens its own URL. Requires
   `patrol` with the matching `web_runner` change.
+- `--tags` and `--exclude-tags` select web tests when they are listed, so with `--web-url` one build
+  serves every selection. A selection without any test fails the run and says so. The test bundle
+  requires `patrol` with the matching change, on every platform.
 - With several web workers, print the name and the error of each failed test.
 - Fix `patrol develop --use-prebuilt-apks` failing with `flutter build bundle failed with code 64` on
   projects with a flavor, by no longer passing `--flavor` to `flutter build bundle`, which defines no

@@ -3,6 +3,7 @@
 - Bump Playwright in `web_runner` from 1.56 to 1.66.
 - `web_runner` launches the browser engine set by `patrol test --web-browser` (Chromium by default).
 - `web_runner` reports to the CLI the failures that the Dart side can't, like a timeout or a crash.
+- `web_runner` gives the page the tags to select when it lists the tests.
 - `web_runner` gives each parallel worker its own URL, from `patrol test --web-url`.
 - Run each web test in a persistent browser context with a new profile, deleted after the test.
   WebKit has no origin private file system (OPFS) in an ephemeral context.

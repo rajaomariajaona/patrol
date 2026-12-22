@@ -1030,6 +1030,8 @@ void main() {
           acceptDownloads: true,
           coverageDir: '/tmp/coverage',
           urls: ['http://localhost:8080', 'http://localhost:8081'],
+          tags: 'a || b',
+          excludeTags: 'c',
         );
 
         expect(
@@ -1072,6 +1074,8 @@ void main() {
             'PATROL_WEB_STORAGE_STATE': '/tmp/state.json',
             'PATROL_WEB_ACCEPT_DOWNLOADS': 'true',
             'PATROL_WEB_COVERAGE_DIR': '/tmp/coverage',
+            'PATROL_WEB_TAGS': 'a || b',
+            'PATROL_WEB_EXCLUDE_TAGS': 'c',
             'PATROL_WEB_URLS': 'http://localhost:8080,http://localhost:8081',
           }),
         );

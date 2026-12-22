@@ -4,6 +4,8 @@ declare global {
     __patrol__runTest?: (name: string) => Promise<PatrolTestResult>
     __patrol__onInitialised?: () => void
     __patrol__isInitialised?: boolean
+    __patrol__tags?: string
+    __patrol__excludeTags?: string
   }
 }
 

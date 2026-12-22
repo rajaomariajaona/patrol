@@ -534,6 +534,8 @@ class WebAppOptions {
     this.acceptDownloads,
     this.coverageDir,
     this.urls = const [],
+    this.tags,
+    this.excludeTags,
     this.outputDir,
     this.buildArgs = const [],
   });
@@ -590,6 +592,12 @@ class WebAppOptions {
   /// is built and served for the run.
   final List<String> urls;
 
+  /// Selector of the tests to run, over the one built into the bundle.
+  final String? tags;
+
+  /// Selector of the tests not to run, over the one built into the bundle.
+  final String? excludeTags;
+
   /// Directory `flutter build web` writes to. Defaults to `build/web`.
   final String? outputDir;
 
@@ -636,6 +644,8 @@ class WebAppOptions {
       'PATROL_WEB_STORAGE_STATE': storageState,
       'PATROL_WEB_ACCEPT_DOWNLOADS': acceptDownloads,
       'PATROL_WEB_COVERAGE_DIR': coverageDir,
+      'PATROL_WEB_TAGS': tags,
+      'PATROL_WEB_EXCLUDE_TAGS': excludeTags,
       'PATROL_WEB_URLS': urls.isEmpty ? null : urls.join(','),
     };
 

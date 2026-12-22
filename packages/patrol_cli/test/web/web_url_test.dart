@@ -123,6 +123,23 @@ void main() {
       );
     });
 
+    test('the tags are selected by the runner', () async {
+      await runCommand([
+        '--device=chrome',
+        '--web-url=http://a:1',
+        '--tags=a && b',
+        '--exclude-tags=c',
+      ]);
+
+      expect(
+        processManager.environment,
+        allOf(
+          containsPair('PATROL_WEB_TAGS', 'a && b'),
+          containsPair('PATROL_WEB_EXCLUDE_TAGS', 'c'),
+        ),
+      );
+    });
+
     test('fewer workers than URLs are kept', () async {
       await runCommand([
         '--device=chrome',

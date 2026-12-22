@@ -49,6 +49,36 @@ void _test(Platform platform) {
       );
     });
 
+    test('the tags given at run time replace the ones in the bundle', () {
+      String bundle(String? tags, String? excludeTags) {
+        testBundler.createTestBundle(
+          testDirectory,
+          [fs.path.join('patrol_test', 'example_test.dart')],
+          tags,
+          excludeTags,
+        );
+        return testBundler.getBundledTestFile(testDirectory).readAsStringSync();
+      }
+
+      expect(
+        bundle('a || b', 'c'),
+        allOf(
+          contains(
+            "import 'package:patrol/src/platform/web/runtime_tags.dart';",
+          ),
+          contains("tags: runtimeTags ?? 'a || b',"),
+          contains("excludeTags: runtimeExcludeTags ?? 'c',"),
+        ),
+      );
+      expect(
+        bundle(null, null),
+        allOf(
+          contains('tags: runtimeTags,'),
+          contains('excludeTags: runtimeExcludeTags,'),
+        ),
+      );
+    });
+
     test('generates imports from relative paths', () {
       // given
       final tests = [

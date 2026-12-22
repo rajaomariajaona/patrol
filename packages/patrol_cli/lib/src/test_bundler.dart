@@ -49,6 +49,7 @@ import 'package:patrol/src/constants.dart' as constants;
 import 'package:patrol/src/manifest_writer.dart';
 import 'package:patrol/src/platform/contracts/contracts.dart';
 import 'package:patrol/src/platform/mobile/patrol_runtime_ports.dart';
+import 'package:patrol/src/platform/web/runtime_tags.dart';
 import 'package:test_api/src/backend/invoker.dart';
 
 // START: GENERATED TEST IMPORTS
@@ -115,8 +116,8 @@ Future<void> main() async {
     final topLevelGroup = Invoker.current!.liveTest.groups.first;
     final dartTestGroup = createDartTestGroup(
       topLevelGroup,
-      tags: ${tags != null ? "'$tags'" : null},
-      excludeTags: ${excludeTags != null ? "'$excludeTags'" : null},
+      tags: runtimeTags${tags != null ? " ?? '$tags'" : ''},
+      excludeTags: runtimeExcludeTags${excludeTags != null ? " ?? '$excludeTags'" : ''},
     );
     if (constants.testDiscoveryEnabled) {
       // Build-time discovery: serialize the WHOLE tree (same shape as
