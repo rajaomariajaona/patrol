@@ -4,14 +4,14 @@ import { expect } from "@playwright/test"
 import { test } from "./fakeApp"
 
 /** Runs the web runner as patrol_cli does. */
-async function run(env: Record<string, string>, outputDir: string) {
+async function run(env: Record<string, string>, outputDir: string, args: string[] = []) {
   // The variables that Playwright sets for this test must not reach the inner run.
   const inherited = Object.entries(process.env).filter(([name]) => !/^(TEST_|PW_|PLAYWRIGHT_|PATROL_)/.test(name))
 
   return new Promise<{ code: number; output: string }>(resolve => {
     execFile(
       "npx",
-      ["playwright", "test", "tests/test.spec.ts"],
+      ["playwright", "test", "tests/test.spec.ts", ...args],
       {
         cwd: join(__dirname, "../.."),
         env: {
@@ -95,3 +95,39 @@ test("tags that match no test fail the run and are logged for the CLI", async ({
   expect(code, output).toBe(1)
   expect(output).toMatch(/PATROL_LOG .*"type":"error","message":"No test matches the tags \\"nope\\""/)
 })
+
+test("the tests given are run without listing", async ({ urls }, testInfo) => {
+  const { code, output } = await run(
+    { BASE_URL: urls[0], PATROL_TESTS: JSON.stringify([{ name: "two", skip: false, tags: [] }]) },
+    testInfo.outputPath(),
+  )
+
+  expect(code, output).toBe(0)
+  expect(patrolLogs(output).map(({ name }) => name)).toEqual(["two"])
+  expect(output).not.toContain("PATROL_TESTS ")
+})
+
+test("the list is printed, and can be asked alone", async ({ urls }, testInfo) => {
+  const { code, output } = await run({ BASE_URL: urls[0] }, testInfo.outputPath(), [
+    "--grep-invert",
+    ".",
+    "--pass-with-no-tests",
+  ])
+
+  expect(code, output).toBe(0)
+  const list = JSON.parse(/^PATROL_TESTS (.*)$/m.exec(output)?.[1] ?? "[]")
+  expect(list[0]).toEqual({ name: "one", skip: false, tags: ["@one"] })
+  expect(list).toHaveLength(4)
+  expect(output).not.toContain("ran on")
+})
+
+for (const given of ["", "[]", "{}", "not json"]) {
+  test(`the given tests "${given}" fail the run and are logged for the CLI`, async ({ urls }, testInfo) => {
+    const { code, output } = await run({ BASE_URL: urls[0], PATROL_TESTS: given }, testInfo.outputPath())
+
+    expect(code, output).toBe(1)
+    expect(patrolLogs(output)).toEqual([
+      { type: "error", message: `PATROL_TESTS must be a JSON array of at least one test, got "${given}"` },
+    ])
+  })
+}

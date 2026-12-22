@@ -5,11 +5,26 @@ import { DartTestEntry, PatrolTestEntry } from "./types"
 
 async function setup(config: FullConfig) {
   try {
-    await listTests(config)
+    if (process.env.PATROL_TESTS === undefined) {
+      await listTests(config)
+    } else {
+      checkGivenTests(process.env.PATROL_TESTS)
+    }
   } catch (error) {
     // Playwright's own output is not shown by patrol_cli.
     writePatrolLog({ type: "error", message: error instanceof Error ? error.message : String(error) })
     throw error
+  }
+}
+
+function checkGivenTests(given: string) {
+  let tests: unknown
+  try {
+    tests = JSON.parse(given)
+  } catch {}
+
+  if (!Array.isArray(tests) || tests.length === 0) {
+    throw new Error(`PATROL_TESTS must be a JSON array of at least one test, got "${given}"`)
   }
 }
 
@@ -88,6 +103,8 @@ async function listTests(config: FullConfig) {
       throw new Error(`No test matches${selection}`)
     }
     process.env.PATROL_TESTS = JSON.stringify(patrolTests)
+    // eslint-disable-next-line no-console
+    console.log(`PATROL_TESTS ${process.env.PATROL_TESTS}`)
   } finally {
     await browser.close()
   }
