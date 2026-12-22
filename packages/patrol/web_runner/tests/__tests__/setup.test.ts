@@ -41,3 +41,10 @@ test("setup - names the excluded tags when no test is left", async ({ urls }) =>
   process.env.PATROL_WEB_EXCLUDE_TAGS = "two"
   await expect(listTests(urls[0])).rejects.toThrow('No test matches the tags "two" without the excluded tags "two"')
 })
+
+test("setup - names a selector that Dart cannot parse, without waiting for the timeout", async ({ urls }) => {
+  process.env.PATROL_WEB_TAGS = "a ||"
+  await expect(listTests(urls[0])).rejects.toThrow(
+    'Failed to list the tests that match the tags "a ||": Error on line 1, column 5: Expected expression.',
+  )
+})

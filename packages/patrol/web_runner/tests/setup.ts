@@ -39,6 +39,22 @@ async function listTests(config: FullConfig) {
 
   const tags = process.env.PATROL_WEB_TAGS
   const excludeTags = process.env.PATROL_WEB_EXCLUDE_TAGS
+  const selection =
+    (tags ? ` the tags "${tags}"` : "") + (excludeTags ? ` without the excluded tags "${excludeTags}"` : "")
+
+  // When the Dart test that lists the others fails, the list never comes. The next message is the reason.
+  const listingFailurePromise = new Promise<never>((_, reject) => {
+    let failed = false
+    page.on("console", message => {
+      if (failed) {
+        reject(new Error(`Failed to list the tests${selection && ` that match${selection}`}: ${message.text().trim()}`))
+      }
+      failed ||= message.text().includes("patrol_test_explorer [E]")
+    })
+  })
+  // It can fail before the race below starts.
+  listingFailurePromise.catch(() => {})
+
   await page.addInitScript(
     ([tags, excludeTags]) => {
       window.__patrol__tags = tags
@@ -64,13 +80,12 @@ async function listTests(config: FullConfig) {
         )
         .then(v => v.jsonValue()),
       setupPageErrorPromise,
+      listingFailurePromise,
     ])) as { group: DartTestEntry }
 
     const patrolTests = mapEntry(testEntriesResponse.group)
-    if (patrolTests.length === 0 && (tags || excludeTags)) {
-      throw new Error(
-        `No test matches${tags ? ` the tags "${tags}"` : ""}${excludeTags ? ` without the excluded tags "${excludeTags}"` : ""}`,
-      )
+    if (patrolTests.length === 0 && selection) {
+      throw new Error(`No test matches${selection}`)
     }
     process.env.PATROL_TESTS = JSON.stringify(patrolTests)
   } finally {
