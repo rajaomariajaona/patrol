@@ -1,6 +1,7 @@
 ## Unreleased
 
 - Bump Playwright in `web_runner` from 1.56 to 1.66.
+- `web_runner` launches the browser engine set by `patrol test --web-browser` (Chromium by default).
 
 ## 4.12.0
 
